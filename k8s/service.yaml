@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: clubapp-backend
+  namespace: clubapp-staging
+  labels:
+    app: clubapp-backend
+spec:
+  type: ClusterIP   # switch to LoadBalancer for a public IP, or use Ingress
+  selector:
+    app: clubapp-backend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000
