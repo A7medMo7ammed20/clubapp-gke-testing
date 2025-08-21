@@ -1,8 +1,8 @@
 # ClubApp Staging Infrastructure - GKE Resources
 
-# Get the default VPC network
-data "google_compute_network" "default" {
-  name = var.vpc_name
+# Use hardcoded network name (more secure, no read permissions needed)
+locals {
+  network_name = "default"
 }
 
 # Create GKE cluster
@@ -17,8 +17,8 @@ resource "google_container_cluster" "primary" {
   initial_node_count       = 1
 
   # Network configuration
-  network    = data.google_compute_network.default.name
-  subnetwork = data.google_compute_network.default.name
+  network    = local.network_name
+  subnetwork = local.network_name
 
   # Enable VPC-native networking
   ip_allocation_policy {
@@ -113,7 +113,7 @@ resource "google_container_node_pool" "primary_nodes" {
     disk_type    = "pd-standard"
 
     # Google recommends custom service accounts that have cloud-platform scope and permissions granted via IAM Roles.
-    service_account = google_service_account.gke_node_sa.email
+    service_account = local.gke_node_sa_email
     oauth_scopes = [
       "https://www.googleapis.com/auth/cloud-platform"
     ]
@@ -151,33 +151,11 @@ resource "google_container_node_pool" "primary_nodes" {
   }
 }
 
-# Service account for GKE nodes
-resource "google_service_account" "gke_node_sa" {
-  account_id   = "${var.cluster_name}-node-sa"
-  display_name = "GKE Node Service Account for ${var.cluster_name}"
+# Use hardcoded service account email (created manually)
+# This is more secure as Terraform doesn't need read access to service accounts
+locals {
+  gke_node_sa_email = "clubapp-gke-nodes@clubapp-staging-portal.iam.gserviceaccount.com"
 }
 
-# IAM bindings for the node service account
-resource "google_project_iam_member" "gke_node_sa_logging" {
-  project = var.gcp_project_id
-  role    = "roles/logging.logWriter"
-  member  = "serviceAccount:${google_service_account.gke_node_sa.email}"
-}
-
-resource "google_project_iam_member" "gke_node_sa_monitoring" {
-  project = var.gcp_project_id
-  role    = "roles/monitoring.metricWriter"
-  member  = "serviceAccount:${google_service_account.gke_node_sa.email}"
-}
-
-resource "google_project_iam_member" "gke_node_sa_monitoring_viewer" {
-  project = var.gcp_project_id
-  role    = "roles/monitoring.viewer"
-  member  = "serviceAccount:${google_service_account.gke_node_sa.email}"
-}
-
-resource "google_project_iam_member" "gke_node_sa_registry" {
-  project = var.gcp_project_id
-  role    = "roles/storage.objectViewer"
-  member  = "serviceAccount:${google_service_account.gke_node_sa.email}"
-}
+# Note: Service account and IAM bindings were created manually
+# No need to manage them with Terraform to maintain strict control

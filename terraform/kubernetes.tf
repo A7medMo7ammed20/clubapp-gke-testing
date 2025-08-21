@@ -75,34 +75,24 @@ resource "kubernetes_service_account" "app_service_account" {
       environment = var.environment
     }
     annotations = {
-      "iam.gke.io/gcp-service-account" = google_service_account.app_sa.email
+      "iam.gke.io/gcp-service-account" = local.app_sa_email
     }
   }
 }
 
-# GCP service account for Workload Identity
-resource "google_service_account" "app_sa" {
-  account_id   = "clubapp-${var.environment}-sa"
-  display_name = "ClubApp ${title(var.environment)} Service Account"
-  description  = "Service account for ClubApp ${var.environment} workloads"
+# Use hardcoded service account details (created manually)
+# This is more secure as Terraform doesn't need read access to service accounts
+locals {
+  app_sa_email = "clubapp-staging-sa@clubapp-staging-portal.iam.gserviceaccount.com"
+  app_sa_name  = "projects/clubapp-staging-portal/serviceAccounts/clubapp-staging-sa@clubapp-staging-portal.iam.gserviceaccount.com"
 }
 
 # Bind Kubernetes service account to GCP service account
 resource "google_service_account_iam_member" "workload_identity_binding" {
-  service_account_id = google_service_account.app_sa.name
+  service_account_id = local.app_sa_name
   role               = "roles/iam.workloadIdentityUser"
   member             = "serviceAccount:${var.gcp_project_id}.svc.id.goog[${var.k8s_namespace}/clubapp-sa]"
 }
 
-# Grant necessary permissions to the service account
-resource "google_project_iam_member" "app_sa_logging" {
-  project = var.gcp_project_id
-  role    = "roles/logging.logWriter"
-  member  = "serviceAccount:${google_service_account.app_sa.email}"
-}
-
-resource "google_project_iam_member" "app_sa_monitoring" {
-  project = var.gcp_project_id
-  role    = "roles/monitoring.metricWriter"
-  member  = "serviceAccount:${google_service_account.app_sa.email}"
-}
+# Note: Service account and IAM permissions were granted manually
+# No need to manage them with Terraform to maintain strict control

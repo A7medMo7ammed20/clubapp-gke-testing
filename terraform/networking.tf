@@ -10,7 +10,7 @@ resource "google_compute_address" "nat_ip" {
 resource "google_compute_router" "router" {
   name    = var.router_name
   region  = var.gcp_region
-  network = data.google_compute_network.default.id
+  network = local.network_name
 
   bgp {
     asn = 64514
@@ -35,7 +35,7 @@ resource "google_compute_router_nat" "nat" {
 # Firewall rules for GKE
 resource "google_compute_firewall" "gke_webhooks" {
   name    = "${var.cluster_name}-webhooks"
-  network = data.google_compute_network.default.name
+  network = local.network_name
 
   allow {
     protocol = "tcp"
@@ -48,7 +48,7 @@ resource "google_compute_firewall" "gke_webhooks" {
 
 resource "google_compute_firewall" "gke_health_checks" {
   name    = "${var.cluster_name}-health-checks"
-  network = data.google_compute_network.default.name
+  network = local.network_name
 
   allow {
     protocol = "tcp"
