@@ -1,10 +1,10 @@
 # Terraform
 # *.tfstate
-# *.tfstate.*
-# *.tfvars
+ *.tfstate.*
+ *.tfvars
 !*.tfvars.example
-# .terraform/
-# .terraform.lock.hcl
+.terraform/
+.terraform.lock.hcl
 tfplan
 destroy.tfplan
 crash.log

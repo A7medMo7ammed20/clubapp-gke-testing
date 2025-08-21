@@ -1,0 +1,201 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rabbitmq-network-policy
+  namespace: clubapp-staging
+  labels:
+    app: rabbitmq
+    security-tier: backend
+    policy-version: v2.0.0
+  annotations:
+    description: "Multi-service architecture NetworkPolicy for RabbitMQ"
+    security.kubernetes.io/policy-type: "zero-trust"
+spec:
+  podSelector:
+    matchLabels:
+      app: rabbitmq
+  # Commented out for LoadBalancer testing
+  # policyTypes: ["Ingress", "Egress"]
+  
+  # ===========================================
+  # ALL INGRESS/EGRESS RULES COMMENTED OUT FOR LOADBALANCER TESTING
+  # When NetworkPolicy rules are commented out, the default behavior 
+  # is to ALLOW ALL traffic (both ingress and egress)
+  # ===========================================
+  
+  # INGRESS RULES COMMENTED OUT FOR LOADBALANCER TESTING
+  # ingress:
+    # # ===========================================
+    # # AMQP ACCESS (Port 5672) - Message Producers/Consumers
+    # # ===========================================
+    # - from:
+    #     # Main backend application
+    #     - podSelector:
+    #         matchLabels:
+    #           app: clubapp-backend
+    #     # WebSocket service (for real-time messaging)
+    #     - podSelector:
+    #         matchLabels:
+    #           app: websocket-service
+    #     # Microservices with rabbitmq-client label
+    #     - podSelector:
+    #         matchLabels:
+    #           rabbitmq-client: "true"
+    #     # Worker pods (background jobs)
+    #     - podSelector:
+    #         matchLabels:
+    #           component: worker
+    #     # API Gateway (for message publishing)
+    #     - podSelector:
+    #         matchLabels:
+    #           app: api-gateway
+    #   ports:
+    #     - protocol: TCP
+    #       port: 5672
+    #       name: amqp
+    # 
+    # # ===========================================
+    # # MONITORING ACCESS (Port 15692) - Metrics Collection
+    # # ===========================================
+    # - from:
+    #     # Prometheus for metrics scraping
+    #     - podSelector:
+    #         matchLabels:
+    #           app: prometheus
+    #     # Grafana for dashboards
+    #     - podSelector:
+    #         matchLabels:
+    #           app: grafana
+    #     # Monitoring namespace access
+    #     - namespaceSelector:
+    #         matchLabels:
+    #           name: monitoring
+    #   ports:
+    #     - protocol: TCP
+    #       port: 15692
+    #       name: prometheus
+    # 
+    # # ===========================================
+    # # MANAGEMENT UI ACCESS (Port 15672) - Admin Only
+    # # ===========================================
+    # - from:
+    #     # Operations team pods
+    #     - podSelector:
+    #         matchLabels:
+    #           ops: "true"
+    #     # Admin tools
+    #     - podSelector:
+    #         matchLabels:
+    #           role: admin
+    #     # Jump/Bastion pods
+    #     - podSelector:
+    #         matchLabels:
+    #           component: bastion
+    #   ports:
+    #     - protocol: TCP
+    #       port: 15672
+    #       name: management
+    # 
+    # # ===========================================
+    # # HEALTH CHECKS - Kubernetes Probes
+    # # ===========================================
+    # - from: []
+    #   ports:
+    #     - protocol: TCP
+    #       port: 5672
+    #       name: health-check
+  
+  # EGRESS RULES COMMENTED OUT FOR LOADBALANCER TESTING
+  # egress:
+    # # ===========================================
+    # # DNS RESOLUTION - Required for all pods
+    # # ===========================================
+    # - to:
+    #     - namespaceSelector:
+    #         matchLabels:
+    #           kubernetes.io/metadata.name: kube-system
+    #     - podSelector:
+    #         matchLabels:
+    #           k8s-app: kube-dns
+    #     - podSelector:
+    #         matchLabels:
+    #           app: coredns
+    #   ports:
+    #     - protocol: UDP
+    #       port: 53
+    #       name: dns-udp
+    #     - protocol: TCP
+    #       port: 53
+    #       name: dns-tcp
+    # 
+    # # ===========================================
+    # # RABBITMQ CLUSTERING - Inter-node Communication
+    # # ===========================================
+    # - to:
+    #     - podSelector:
+    #         matchLabels:
+    #           app: rabbitmq
+    #   ports:
+    #     - protocol: TCP
+    #       port: 5672
+    #       name: amqp-cluster
+    #     - protocol: TCP
+    #       port: 25672
+    #       name: inter-node
+    #     - protocol: TCP
+    #       port: 4369
+    #       name: epmd
+    # 
+    # # ===========================================
+    # # EXTERNAL SERVICES - MongoDB Atlas, etc.
+    # # ===========================================
+    # - to: []
+    #   ports:
+    #     # HTTPS for external APIs (MongoDB Atlas, external webhooks)
+    #     - protocol: TCP
+    #       port: 443
+    #       name: https-external
+    #     # HTTP for external APIs (if needed)
+    #     - protocol: TCP
+    #       port: 80
+    #       name: http-external
+    # 
+    # # ===========================================
+    # # INTERNAL SERVICE COMMUNICATION (if RabbitMQ needs to call other services)
+    # # ===========================================
+    # - to:
+    #     # Redis for caching (if RabbitMQ needs to cache data)
+    #     - podSelector:
+    #         matchLabels:
+    #           app: redis
+    #   ports:
+    #     - protocol: TCP
+    #       port: 6379
+    #       name: redis
+    # 
+    # - to:
+    #     # MongoDB local instances (if any)
+    #     - podSelector:
+    #         matchLabels:
+    #           app: mongodb
+    #   ports:
+    #     - protocol: TCP
+    #       port: 27017
+    #       name: mongodb
+    # 
+    # # ===========================================
+    # # LOGGING AND MONITORING EGRESS
+    # # ===========================================
+    # - to:
+    #     # Elasticsearch for logging
+    #     - podSelector:
+    #         matchLabels:
+    #           app: elasticsearch
+    #     # Fluentd/Fluent Bit for log collection
+    #     - podSelector:
+    #         matchLabels:
+    #           app: fluentd
+    #   ports:
+    #     - protocol: TCP
+    #       port: 9200
+    #       name: elasticsearch

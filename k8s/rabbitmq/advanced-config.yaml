@@ -1,0 +1,115 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-advanced-config
+  namespace: clubapp-staging
+  labels:
+    app: rabbitmq
+    config-tier: advanced
+data:
+  # RabbitMQ configuration file
+  rabbitmq.conf: |
+    # Memory and disk management
+    vm_memory_high_watermark.relative = 0.6
+    disk_free_limit.absolute = 1GB
+    
+    # Clustering (for future scalability)
+    cluster_formation.peer_discovery_backend = k8s
+    cluster_formation.k8s.host = kubernetes.default.svc.cluster.local
+    cluster_formation.k8s.address_type = hostname
+    cluster_formation.k8s.service_name = rabbitmq
+    cluster_formation.k8s.hostname_suffix = .rabbitmq.clubapp-staging.svc.cluster.local
+    
+    # Networking
+    listeners.tcp.default = 5672
+    listeners.ssl.default = 5671
+    management.tcp.port = 15672
+    
+    # Security
+    management.ssl.port = 15671
+    management.ssl.cacertfile = /etc/ssl/certs/ca-certificates.crt
+    management.load_definitions = /etc/rabbitmq/definitions.json
+    
+    # Logging
+    log.console = true
+    log.console.level = info
+    log.file = false
+    
+    # Performance tuning
+    channel_max = 2048
+    connection_max = 1000
+    heartbeat = 60
+    
+    # Plugin management
+    management.rates_mode = basic
+    
+  # Queue and exchange definitions
+  definitions.json: |
+    {
+      "rabbit_version": "3.13.7",
+      "rabbitmq_version": "3.13.7",
+      "users": [],
+      "vhosts": [
+        {
+          "name": "/"
+        }
+      ],
+      "permissions": [],
+      "topic_permissions": [],
+      "parameters": [],
+      "global_parameters": [
+        {
+          "name": "cluster_name",
+          "value": "clubapp-staging-cluster"
+        }
+      ],
+      "policies": [
+        {
+          "vhost": "/",
+          "name": "ha-policy",
+          "pattern": ".*",
+          "apply-to": "all",
+          "definition": {
+            "ha-mode": "exactly",
+            "ha-params": 1,
+            "ha-sync-mode": "automatic",
+            "message-ttl": 3600000
+          },
+          "priority": 0
+        }
+      ],
+      "queues": [
+        {
+          "name": "clubapp_queue",
+          "vhost": "/",
+          "durable": true,
+          "auto_delete": false,
+          "arguments": {
+            "x-message-ttl": 3600000,
+            "x-max-length": 10000,
+            "x-overflow": "reject-publish"
+          }
+        }
+      ],
+      "exchanges": [
+        {
+          "name": "clubapp_exchange",
+          "vhost": "/",
+          "type": "topic",
+          "durable": true,
+          "auto_delete": false,
+          "internal": false,
+          "arguments": {}
+        }
+      ],
+      "bindings": [
+        {
+          "source": "clubapp_exchange",
+          "vhost": "/",
+          "destination": "clubapp_queue",
+          "destination_type": "queue",
+          "routing_key": "clubapp.#",
+          "arguments": {}
+        }
+      ]
+    }

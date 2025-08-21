@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: clubapp-staging
+  labels:
+    app: rabbitmq
+    version: v1.0.0
+    service-tier: backend
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "15692"
+    prometheus.io/path: "/metrics"
+spec:
+  type: LoadBalancer  # ⚠️ TESTING ONLY: Exposes RabbitMQ to the internet!
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+      protocol: TCP
+    - name: management
+      port: 15672
+      targetPort: 15672
+      protocol: TCP
+    - name: prometheus
+      port: 15692
+      targetPort: 15692
+      protocol: TCP
+  sessionAffinity: None

@@ -5,7 +5,14 @@ ClubApp — Staging Bootstrap (Windows PowerShell) — resilient version
 - Creates DB user + password, writes .app.env.staging
 - Resolves Cloud NAT URLs to real IPs before adding to Atlas
 - Applies K8s namespace/labels, Secret, Deployment, Service, HPA, NetworkPolicy
+
+NOTE: RabbitMQ deployment has been separated to scripts/rabbitmq.ps1
+      Use -DeployRabbitMQ parameter to automatically deploy RabbitMQ after staging setup
 #>
+
+param(
+  [switch]$DeployRabbitMQ = $false  # Optional: Deploy RabbitMQ after staging setup
+)
 
 $ErrorActionPreference = "Stop"
 
@@ -211,11 +218,71 @@ if ($GKE_OK) {
   kubectl label ns $K8S_NAMESPACE pod-security.kubernetes.io/enforce=baseline --overwrite | Out-Null
   kubectl label ns $K8S_NAMESPACE pod-security.kubernetes.io/audit=restricted --overwrite | Out-Null
 
-  kubectl -n $K8S_NAMESPACE create secret generic app-env --from-env-file=$appEnvPath --dry-run=client -o yaml | kubectl apply -f -
+  # ---------- Create ConfigMaps ----------
+  Write-Host "`nCreating ConfigMaps..."
+  
+  # MongoDB ConfigMap
+  $mongoConfigYaml = @"
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongodb-config
+  namespace: $K8S_NAMESPACE
+data:
+  MONGODB_DB_NAME: "$DB_NAME"
+  MONGODB_HOST: "mongodb"
+  MONGODB_PORT: "27017"
+"@
+  $mongoConfigYaml | kubectl apply -f -
+
+  # ---------- RabbitMQ Setup (Delegated) ----------
+  Write-Host "`n🐰 Setting up RabbitMQ via dedicated script..." -ForegroundColor Cyan
+  
+  # Add basic RabbitMQ connection info to app environment
+  # (The rabbitmq.ps1 script will handle credential generation and deployment)
+  Write-DotenvLine $appEnvPath "RABBITMQ_HOST" "rabbitmq.${K8S_NAMESPACE}.svc.cluster.local"
+  Write-DotenvLine $appEnvPath "RABBITMQ_PORT" "5672"
+  Write-DotenvLine $appEnvPath "RABBITMQ_MANAGEMENT_PORT" "15672"
+
+  # ---------- Create Secrets ----------
+  Write-Host "Creating Secrets..."
+
+  # MongoDB Credentials Secret
+  $mongoSecretYaml = @"
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mongodb-credentials
+  namespace: $K8S_NAMESPACE
+type: Opaque
+data:
+  MONGODB_USERNAME: $([Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($DB_USERNAME)))
+  MONGODB_PASSWORD: $([Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($MONGODB_PASSWORD)))
+  MONGODB_URI: $([Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($uri)))
+"@
+  $mongoSecretYaml | kubectl apply -f -
+
+  Write-Host "  Created MongoDB ConfigMap and Secret"
+
+  # Deploy main application
   kubectl -n $K8S_NAMESPACE apply -f k8s/deployment.yaml
   kubectl -n $K8S_NAMESPACE apply -f k8s/service.yaml
   kubectl -n $K8S_NAMESPACE apply -f k8s/hpa.yaml
   kubectl -n $K8S_NAMESPACE apply -f k8s/networkpolicy-egress-basic.yaml
+
+  # ---------- RabbitMQ (Conditionally Deploy) ----------
+  if ($DeployRabbitMQ) {
+    Write-Host "`n🐰 Deploying RabbitMQ automatically..." -ForegroundColor Cyan
+    $rabbitMqScriptPath = Join-Path $root "scripts\rabbitmq.ps1"
+    if (Test-Path $rabbitMqScriptPath) {
+      & $rabbitMqScriptPath -Namespace $K8S_NAMESPACE
+    } else {
+      Write-Warning "RabbitMQ deployment script not found at: $rabbitMqScriptPath"
+    }
+  } else {
+    Write-Host "`nℹ️ Skipping RabbitMQ deployment in staging.ps1. Use scripts/rabbitmq.ps1 to manage RabbitMQ." -ForegroundColor Yellow
+    Write-Host "   Example: ./scripts/rabbitmq.ps1 -Namespace '$K8S_NAMESPACE'" -ForegroundColor DarkGray
+  }
 } else {
   Write-Warning "Skipped Kubernetes apply (couldn't reach GKE). Re-run after fixing GKE project/cluster/location."
 }

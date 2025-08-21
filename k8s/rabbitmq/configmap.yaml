@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-config
+  namespace: clubapp-staging
+  labels:
+    app: rabbitmq
+    version: v1.0.0
+data:
+  # Core RabbitMQ Settings
+  RABBITMQ_HOST: "rabbitmq"
+  RABBITMQ_PORT: "5672"
+  RABBITMQ_MANAGEMENT_PORT: "15672"
+  RABBITMQ_VHOST: "/"
+  
+  # Application-specific settings
+  RABBITMQ_QUEUE_NAME: "clubapp_queue"
+  RABBITMQ_EXCHANGE_NAME: "clubapp_exchange"
+  
+  # Performance optimizations
+  RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+K true +A30 +P 1048576"
+  RABBITMQ_VM_MEMORY_HIGH_WATERMARK: "0.6"
+  RABBITMQ_DISK_FREE_LIMIT: "1GB"
+  
+  # Security settings
+  RABBITMQ_LOG_LEVEL: "warning"
+  RABBITMQ_MANAGEMENT_LOAD_DEFINITIONS: "/etc/rabbitmq/definitions.json"
