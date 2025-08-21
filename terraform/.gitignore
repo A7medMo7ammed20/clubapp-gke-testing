@@ -22,3 +22,5 @@ Thumbs.db
 
 # Application environment files
 .app.env.staging
+
+terraform-sa-key.json
