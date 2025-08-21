@@ -37,7 +37,7 @@ resource "mongodbatlas_cluster" "cluster" {
   # Backup settings
   backup_enabled                 = true
   pit_enabled                   = true
-  cloud_backup                  = true
+  # cloud_backup conflicts with backup_enabled, using backup_enabled instead
   auto_scaling_disk_gb_enabled  = true
   auto_scaling_compute_enabled  = false
 

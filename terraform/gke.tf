@@ -84,8 +84,8 @@ resource "google_container_cluster" "primary" {
     }
   }
 
-  # Deletion protection
-  deletion_protection = false
+  # Note: deletion_protection is not supported in this provider version
+  # deletion_protection = false
 
   depends_on = [
     google_compute_router_nat.nat

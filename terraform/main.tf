@@ -27,9 +27,8 @@ provider "google" {
 }
 
 # ⚠️ Provider configs should avoid resource-derived values during planning.
-# If you keep this in the same apply, set load_config_file=false and use [] index syntax.
+# If you keep this in the same apply, use [] index syntax for safer resource references.
 provider "kubernetes" {
-  load_config_file       = false
   host                   = "https://${google_container_cluster.primary.endpoint}"
   token                  = data.google_client_config.default.access_token
   cluster_ca_certificate = base64decode(
