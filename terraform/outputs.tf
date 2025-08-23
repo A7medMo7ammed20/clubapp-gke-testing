@@ -52,7 +52,7 @@ output "nat_name" {
 # MongoDB Atlas Information
 output "atlas_project_id" {
   description = "MongoDB Atlas project ID"
-  value       = mongodbatlas_project.project.id
+  value       = data.mongodbatlas_project.project.id
 }
 
 output "atlas_cluster_name" {
@@ -83,6 +83,11 @@ output "mongodb_password" {
   sensitive   = true
 }
 
+output "mongodb_database_name" {
+  description = "MongoDB database name"
+  value       = var.db_name
+}
+
 # Kubernetes Information
 output "kubernetes_namespace" {
   description = "Kubernetes namespace"
@@ -110,6 +115,86 @@ MONGODB_URI=${local.mongodb_uri}
 MONGODB_DB_NAME=${var.db_name}
 MONGODB_USERNAME=${var.db_username}
 MONGODB_PASSWORD=${random_password.mongodb_password.result}
+${var.rabbitmq_enabled ? "RABBITMQ_URI=${local.rabbitmq_uri}" : ""}
+${var.rabbitmq_enabled ? "RABBITMQ_HOST=${local.rabbitmq_host}" : ""}
+${var.rabbitmq_enabled ? "RABBITMQ_PORT=5672" : ""}
+${var.rabbitmq_enabled ? "RABBITMQ_MANAGEMENT_PORT=15672" : ""}
+${var.rabbitmq_enabled ? "RABBITMQ_USERNAME=${var.rabbitmq_username}" : ""}
+${var.rabbitmq_enabled ? "RABBITMQ_PASSWORD=${random_password.rabbitmq_password[0].result}" : ""}
+${var.rabbitmq_enabled ? "RABBITMQ_QUEUE_NAME=${var.rabbitmq_queue_name}" : ""}
+${var.rabbitmq_enabled ? "RABBITMQ_EXCHANGE_NAME=${var.rabbitmq_exchange_name}" : ""}
 EOT
   sensitive = true
+}
+
+# RabbitMQ Information
+output "rabbitmq_enabled" {
+  description = "Whether RabbitMQ is enabled"
+  value       = var.rabbitmq_enabled
+}
+
+output "rabbitmq_service_name" {
+  description = "RabbitMQ service name"
+  value       = var.rabbitmq_enabled ? "rabbitmq" : null
+}
+
+output "rabbitmq_service_type" {
+  description = "RabbitMQ service type"
+  value       = var.rabbitmq_enabled ? var.rabbitmq_service_type : null
+}
+
+output "rabbitmq_host" {
+  description = "RabbitMQ internal hostname"
+  value       = local.rabbitmq_host
+  sensitive   = false
+}
+
+output "rabbitmq_uri" {
+  description = "RabbitMQ connection URI with credentials"
+  value       = local.rabbitmq_uri
+  sensitive   = true
+}
+
+output "rabbitmq_username" {
+  description = "RabbitMQ admin username"
+  value       = var.rabbitmq_enabled ? var.rabbitmq_username : null
+}
+
+output "rabbitmq_password" {
+  description = "RabbitMQ admin password"
+  value       = var.rabbitmq_enabled ? random_password.rabbitmq_password[0].result : null
+  sensitive   = true
+}
+
+output "rabbitmq_management_url" {
+  description = "RabbitMQ management UI URL (internal)"
+  value       = local.rabbitmq_management_url
+  sensitive   = false
+}
+
+output "rabbitmq_prometheus_url" {
+  description = "RabbitMQ Prometheus metrics URL (internal)"
+  value       = local.rabbitmq_prometheus_url
+  sensitive   = false
+}
+
+output "rabbitmq_queue_name" {
+  description = "Default RabbitMQ queue name"
+  value       = var.rabbitmq_enabled ? var.rabbitmq_queue_name : null
+}
+
+output "rabbitmq_exchange_name" {
+  description = "Default RabbitMQ exchange name"
+  value       = var.rabbitmq_enabled ? var.rabbitmq_exchange_name : null
+}
+
+# RabbitMQ Port Forward Commands
+output "rabbitmq_port_forward_management" {
+  description = "kubectl command to access RabbitMQ management UI"
+  value       = var.rabbitmq_enabled ? "kubectl -n ${var.k8s_namespace} port-forward svc/rabbitmq 15672:15672" : null
+}
+
+output "rabbitmq_port_forward_amqp" {
+  description = "kubectl command to access RabbitMQ AMQP port"
+  value       = var.rabbitmq_enabled ? "kubectl -n ${var.k8s_namespace} port-forward svc/rabbitmq 5672:5672" : null
 }
