@@ -138,6 +138,14 @@ resource "google_container_node_pool" "primary_nodes" {
     }
   }
 
+  # Lifecycle management to ignore GKE-managed configurations
+  lifecycle {
+    ignore_changes = [
+      node_config[0].resource_labels,
+      node_config[0].kubelet_config
+    ]
+  }
+
   # Upgrade settings
   upgrade_settings {
     max_surge       = 1

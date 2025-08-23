@@ -1,16 +1,8 @@
 # ClubApp Staging Infrastructure - MongoDB Atlas Resources
 
-# Create MongoDB Atlas project
-resource "mongodbatlas_project" "project" {
-  name   = var.atlas_project_name
-  org_id = var.atlas_org_id
-
-  is_collect_database_specifics_statistics_enabled = true
-  is_data_explorer_enabled                         = true
-  is_extended_storage_sizes_enabled                = true
-  is_performance_advisor_enabled                   = true
-  is_realtime_performance_panel_enabled            = true
-  is_schema_advisor_enabled                        = true
+# Reference existing MongoDB Atlas project by ID (to bypass name lookup)
+data "mongodbatlas_project" "project" {
+  project_id = var.atlas_project_id  # You'll need to add this variable
 }
 
 # Generate random password for MongoDB user
@@ -21,7 +13,7 @@ resource "random_password" "mongodb_password" {
 
 # Create MongoDB Atlas cluster
 resource "mongodbatlas_cluster" "cluster" {
-  project_id   = mongodbatlas_project.project.id
+  project_id   = data.mongodbatlas_project.project.id
   name         = var.atlas_cluster_name
   cluster_type = "REPLICASET"
 
@@ -31,13 +23,11 @@ resource "mongodbatlas_cluster" "cluster" {
   provider_instance_size_name = "M10"
 
   # Storage settings
-  provider_disk_type_name = "P6"
   disk_size_gb           = 20
 
-  # Backup settings
-  backup_enabled                 = true
+  # Backup settings - use cloud_backup for new clusters
+  cloud_backup                  = true
   pit_enabled                   = true
-  # cloud_backup conflicts with backup_enabled, using backup_enabled instead
   auto_scaling_disk_gb_enabled  = true
   auto_scaling_compute_enabled  = false
 
@@ -74,16 +64,23 @@ resource "mongodbatlas_cluster" "cluster" {
   }
 }
 
-# Create database user
+# Create database user with specific database access
 resource "mongodbatlas_database_user" "user" {
   username           = var.db_username
   password           = random_password.mongodb_password.result
-  project_id         = mongodbatlas_project.project.id
+  project_id         = data.mongodbatlas_project.project.id
   auth_database_name = "admin"
 
+  # Grant access to the specific database
   roles {
-    role_name     = "readWriteAnyDatabase"
-    database_name = "admin"
+    role_name     = "readWrite"
+    database_name = var.db_name
+  }
+  
+  # Also grant admin access for management operations
+  roles {
+    role_name     = "dbAdmin"
+    database_name = var.db_name
   }
 
   labels {
@@ -99,28 +96,28 @@ resource "mongodbatlas_database_user" "user" {
 
 # Get cluster connection strings
 data "mongodbatlas_cluster" "cluster" {
-  project_id = mongodbatlas_project.project.id
+  project_id = data.mongodbatlas_project.project.id
   name       = mongodbatlas_cluster.cluster.name
   depends_on = [mongodbatlas_cluster.cluster]
 }
 
 # Create IP access list entries for GKE cluster
 resource "mongodbatlas_project_ip_access_list" "nat_ip" {
-  project_id = mongodbatlas_project.project.id
+  project_id = data.mongodbatlas_project.project.id
   ip_address = google_compute_address.nat_ip.address
   comment    = "GKE NAT IP (staging)"
 }
 
 # Access list for GKE cluster CIDR (will be populated after cluster creation)
 resource "mongodbatlas_project_ip_access_list" "cluster_cidr" {
-  project_id = mongodbatlas_project.project.id
+  project_id = data.mongodbatlas_project.project.id
   cidr_block = google_container_cluster.primary.cluster_ipv4_cidr
   comment    = "GKE Cluster CIDR (staging)"
 }
 
 # Access list for GKE services CIDR
 resource "mongodbatlas_project_ip_access_list" "services_cidr" {
-  project_id = mongodbatlas_project.project.id
+  project_id = data.mongodbatlas_project.project.id
   cidr_block = google_container_cluster.primary.services_ipv4_cidr
   comment    = "GKE Services CIDR (staging)"
 }

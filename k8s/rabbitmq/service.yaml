@@ -13,7 +13,7 @@ metadata:
     prometheus.io/path: "/metrics"
 spec:
   type: LoadBalancer  # ⚠️ TESTING ONLY: Exposes RabbitMQ to the internet!
-  # type: 
+  # type: ClusterIP # use this for production (internal only) 
   selector:
     app: rabbitmq
   ports:
